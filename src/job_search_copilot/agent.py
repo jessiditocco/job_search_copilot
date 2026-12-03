@@ -23,6 +23,7 @@ def call_llm(messages, tools=None):
     """Make an API call to LLM via OpenAI Python SDK."""
     resp: Response = client.responses.create(
         model=MODEL,
+        instructions="You are a assistant for helping the user find relevant jobs",
         input=messages,
         tools=tools or [],
         max_output_tokens=MAX_OUTPUT_TOKENS,
@@ -40,39 +41,59 @@ def call_llm(messages, tools=None):
     return resp
 
 
-if __name__ == "__main__":
-    input_messages = [
-        {
-            "role": "user",
-            "content": (
-                "Read my resume, then find job listings that match my experience. "
-                "Rank the best fits and, for each one, explain why it's a match "
-                "and any gaps I should address."
-            ),
-        }
-    ]
+def run_agent(prompt: str) -> str | None:
+    """Run the agent until it produces a final answer."""
 
-    for _ in range(MAX_ITERATIONS):
-        response: Response = call_llm(input_messages, tools)
-        input_messages += response.output
+    messages = [{"role": "user", "content": prompt}]
+    for iteration in range(MAX_ITERATIONS):
+        logger.info(
+            "Agent iteration %s/%s",
+            iteration + 1,
+            MAX_ITERATIONS,
+        )
+        response = call_llm(messages=messages, tools=tools)
 
+        # Preserve all output, including reasonsing items.
+        messages += response.output
+
+        # Identify all requested function calls.
         function_calls = [
             item for item in response.output if item.type == "function_call"
         ]
+
+        # No more tool calls: return the final answer.
         if not function_calls:
-            break
+            if response.output_text:
+                return response.output_text
+            raise RuntimeError("No tool calls or final text returned")
 
-        for call in function_calls:
-            args = json.loads(call.arguments)
-            output = TOOL_FUNCTIONS[call.name](**args)
-            input_messages.append({
+        # Execute each requested tool.
+        for item in function_calls:
+            args = json.loads(item.arguments)
+
+            logger.info("Calling tool: %s with arguments %s", item.name, args)
+
+            result = TOOL_FUNCTIONS[item.name](**args)
+
+            # Ensure the tool output is a string.
+            if not isinstance(result, str):
+                result = json.dumps(result)
+
+            messages.append({
                 "type": "function_call_output",
-                "call_id": call.call_id,
-                "output": output,
+                "call_id": item.call_id,
+                "output": result,
             })
-    else:
-        raise RuntimeError(
-            f"Hit max iterations:{MAX_ITERATIONS} without a final answer"
-        )
 
-    print(response.output_text)
+    # If there are still tool calls but we've hit max iteration, stop loop to prevent
+    # high token usage.
+    raise RuntimeError(f"Hit max iterations: {MAX_ITERATIONS} without a final answer")
+
+
+if __name__ == "__main__":
+    answer = run_agent(
+        "Read my resume, then find job listings that match my experience. "
+        "Rank the best fits and, for each one, explain why it's a match "
+        "and any gaps I should address."
+    )
+    print(answer)
