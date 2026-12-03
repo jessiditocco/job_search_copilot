@@ -4,8 +4,8 @@ from pathlib import Path
 def get_instructions() -> str:
     """Get instructions for agent loop, including user provided job preferences."""
 
-    # parents is 0th index, so 2 up is index 1
-    project_root = Path(__file__).parents[1]
+    # parents[0] is this file's dir, so the project root is 3 levels up
+    project_root = Path(__file__).parents[2]
     preferences_path = project_root / "data" / "job_preferences.md"
 
     preferences = preferences_path.read_text(encoding="utf-8")
