@@ -66,7 +66,8 @@ def get_job_listings(query, location=None) -> str:
 
 def get_resume() -> str:
     """Fetch and read resume from local filepath."""
-    file_path = Path(__file__).parent.parent / "data" / "resume.pdf"
+    # parents is 0th index, so 2 up is index 1
+    file_path = Path(__file__).parents[1] / "data" / "resume.pdf"
     try:
         reader = PdfReader(file_path)
     except FileNotFoundError:

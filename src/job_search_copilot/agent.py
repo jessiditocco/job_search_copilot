@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from openai.types.responses.response import Response
 
+from job_search_copilot.prompts import get_instructions
 from job_search_copilot.tools import TOOL_FUNCTIONS, tools
 
 logging.basicConfig(level=logging.INFO)
@@ -23,7 +24,7 @@ def call_llm(messages, tools=None):
     """Make an API call to LLM via OpenAI Python SDK."""
     resp: Response = client.responses.create(
         model=MODEL,
-        instructions="You are a assistant for helping the user find relevant jobs",
+        instructions=get_instructions(),
         input=messages,
         tools=tools or [],
         max_output_tokens=MAX_OUTPUT_TOKENS,
