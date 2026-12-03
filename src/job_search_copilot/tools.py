@@ -33,7 +33,7 @@ tools = [
     },
     {
         "type": "function",
-        "name": "read_resume",
+        "name": "get_resume",
         "strict": True,
         "description": (
             "Read the user's resume and return its full text. "
@@ -64,7 +64,9 @@ def get_job_listings(query, location=None):
     return json.dumps(obj=results)
 
 
-def read_resume():
+def
+
+def get_resume():
     """Fetch and read resume from local filepath."""
     file_path = Path(__file__).parent / "data" / "resume.pdf"
     try:
@@ -93,5 +95,5 @@ def read_resume():
 
 TOOL_FUNCTIONS = {
     "get_job_listings": get_job_listings,
-    "read_resume": read_resume,
+    "get_resume": get_resume,
 }
