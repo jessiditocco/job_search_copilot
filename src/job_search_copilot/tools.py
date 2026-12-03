@@ -50,7 +50,7 @@ tools = [
 ]
 
 
-def get_job_listings(query, location=None):
+def get_job_listings(query, location=None) -> str:
     """Return listings whose title or description match the query, optionally filtered by location."""
     keywords = query.lower().split()
     results = []
@@ -64,11 +64,9 @@ def get_job_listings(query, location=None):
     return json.dumps(obj=results)
 
 
-def
-
-def get_resume():
+def get_resume() -> str:
     """Fetch and read resume from local filepath."""
-    file_path = Path(__file__).parent / "data" / "resume.pdf"
+    file_path = Path(__file__).parent.parent / "data" / "resume.pdf"
     try:
         reader = PdfReader(file_path)
     except FileNotFoundError:
