@@ -1,2 +1,4 @@
 .env
 job_search_copilot.png
+src/job_search_copilot/data/
+__pycache__/
