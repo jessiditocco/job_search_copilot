@@ -12,6 +12,8 @@ from job_search_copilot.mocks.job_listings import SAMPLE_LISTINGS
 
 DEFAULT_EMAIL_RESULTS = 10
 MAX_EMAIL_RESULTS = 20
+# Recruiter emails older than this are probably stale or the role has been filled.
+EMAIL_SEARCH_DAYS = 90
 
 
 tools = [
@@ -68,9 +70,9 @@ tools = [
             "including each email's sender, subject, date, and body. "
             "Use this to find recruiter outreach, interview scheduling, "
             "application updates, or correspondence with a specific company. "
-            "Only emails from the last 60 days are searched. If the user asks "
-            "about older emails, explain that only the last 60 days can be "
-            "searched."
+            f"Only emails from the last {EMAIL_SEARCH_DAYS} days are searched. "
+            "If the user asks about older emails, explain that only the last "
+            f"{EMAIL_SEARCH_DAYS} days can be searched."
         ),
         "parameters": {
             "type": "object",
@@ -82,8 +84,8 @@ tools = [
                         "Gmail search box. Examples: 'from:honeyhomes.com', "
                         "'\"Honey Homes\"', 'subject:interview', "
                         "'from:(greenhouse.io OR lever.co)'. Results are limited "
-                        "to the last 60 days, so don't add date filters reaching "
-                        "further back."
+                        f"to the last {EMAIL_SEARCH_DAYS} days, so don't add date "
+                        "filters reaching further back."
                     ),
                 },
                 "max_results": {
@@ -120,8 +122,8 @@ def get_job_listings(query, location=None) -> str:
 
 def get_resume() -> str:
     """Fetch and read resume from local filepath."""
-    # parents is 0th index, so 2 up is index 1
-    file_path = Path(__file__).parents[1] / "data" / "resume.pdf"
+    # parents[0] is this file's dir, so the project root is 3 levels up
+    file_path = Path(__file__).parents[2] / "data" / "resume.pdf"
     try:
         reader = PdfReader(file_path)
     except FileNotFoundError:
@@ -143,7 +145,9 @@ def get_resume() -> str:
 
 
 def search_emails(query: str, max_results: int | None = None) -> str:
-    """Search the user's Gmail from the last 60 days and return the emails as JSON.
+    """Search the user's recent Gmail and return the emails as JSON.
+
+    Only emails from the last EMAIL_SEARCH_DAYS days are searched.
 
     Errors are returned as "Error: ..." strings so the model can react to them
     instead of the agent crashing.
@@ -153,11 +157,9 @@ def search_emails(query: str, max_results: int | None = None) -> str:
         max_results: The maximum number of emails to return, capped at
             MAX_EMAIL_RESULTS. None uses DEFAULT_EMAIL_RESULTS.
     """
-    # Ensure we only query for emails within the last 60 days. Recruiter emails
-    # from more than 60 days ago are probably stale or the role has been filled.
-    # If model sends 7, the stricter one will take effect.
-
-    gmail_query = f"{query} newer_than:60d"
+    # If the model adds its own newer_than, Gmail applies both and the stricter
+    # one takes effect.
+    gmail_query = f"{query} newer_than:{EMAIL_SEARCH_DAYS}d"
     # The model sends null to use the default; cap whatever it asks for.
     max_results = min(max_results or DEFAULT_EMAIL_RESULTS, MAX_EMAIL_RESULTS)
     try:

@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -92,9 +93,10 @@ def run_agent(prompt: str) -> str | None:
 
 
 if __name__ == "__main__":
-    answer = run_agent(
+    # Usage: uv run python -m job_search_copilot.agent "Any new recruiter emails?"
+    prompt = " ".join(sys.argv[1:]) or (
         "Read my resume, then find job listings that match my experience. "
         "Rank the best fits and, for each one, explain why it's a match "
         "and any gaps I should address."
     )
-    print(answer)
+    print(run_agent(prompt))
