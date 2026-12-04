@@ -20,7 +20,7 @@ def get_credentials() -> Credentials:
     browser so the user can authorize the app using credentials/credentials.json.
     Any new or refreshed credentials are saved back to token.json.
     """
-    project_root = Path(__file__).resolve().parents[2]
+    project_root = Path(__file__).resolve().parents[4]
     cred_path = project_root / "credentials" / "credentials.json"
     token_path = project_root / "credentials" / "token.json"
 
