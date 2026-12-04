@@ -28,11 +28,15 @@ tools = [
             "properties": {
                 "query": {
                     "type": "string",
-                    "description": "Job title or keywords, e.g. 'backend engineer' or 'python'",
+                    "description": (
+                        "Job title or keywords, e.g. 'backend engineer' or 'python'"
+                    ),
                 },
                 "location": {
                     "type": ["string", "null"],
-                    "description": "City name or 'remote'. Use null to search all locations.",
+                    "description": (
+                        "City name or 'remote'. Use null to search all locations."
+                    ),
                 },
             },
             "required": ["query", "location"],
@@ -98,7 +102,10 @@ tools = [
 
 
 def get_job_listings(query, location=None) -> str:
-    """Return listings whose title or description match the query, optionally filtered by location."""
+    """Return listings whose title or description match the query.
+
+    Optionally filters to listings whose location contains `location`.
+    """
     keywords = query.lower().split()
     results = []
     for job in SAMPLE_LISTINGS:
@@ -148,7 +155,7 @@ def search_emails(query: str, max_results: int | None = None) -> str:
     """
     # Ensure we only query for emails within the last 60 days. Recruiter emails
     # from more than 60 days ago are probably stale or the role has been filled.
-    # If model sends 7, the stricter one will take affect.
+    # If model sends 7, the stricter one will take effect.
 
     gmail_query = f"{query} newer_than:60d"
     # The model sends null to use the default; cap whatever it asks for.
