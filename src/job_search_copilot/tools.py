@@ -1,10 +1,18 @@
 import json
 from pathlib import Path
 
+from google.auth.exceptions import RefreshError, TransportError
+from googleapiclient.errors import HttpError
+from httplib2 import HttpLib2Error
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from job_search_copilot.integrations.gmail.emails import fetch_emails
 from job_search_copilot.mocks.job_listings import SAMPLE_LISTINGS
+
+DEFAULT_EMAIL_RESULTS = 10
+MAX_EMAIL_RESULTS = 20
+
 
 tools = [
     {
@@ -44,6 +52,45 @@ tools = [
             "type": "object",
             "properties": {},
             "required": [],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "type": "function",
+        "name": "search_emails",
+        "strict": True,
+        "description": (
+            "Search the user's Gmail and return matching emails as JSON, "
+            "including each email's sender, subject, date, and body. "
+            "Use this to find recruiter outreach, interview scheduling, "
+            "application updates, or correspondence with a specific company. "
+            "Only emails from the last 60 days are searched. If the user asks "
+            "about older emails, explain that only the last 60 days can be "
+            "searched."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": (
+                        "A Gmail search query, using the same operators as the "
+                        "Gmail search box. Examples: 'from:honeyhomes.com', "
+                        "'\"Honey Homes\"', 'subject:interview', "
+                        "'from:(greenhouse.io OR lever.co)'. Results are limited "
+                        "to the last 60 days, so don't add date filters reaching "
+                        "further back."
+                    ),
+                },
+                "max_results": {
+                    "type": ["integer", "null"],
+                    "description": (
+                        "Maximum number of emails to return, up to 20. "
+                        "Use null for the default of 10."
+                    ),
+                },
+            },
+            "required": ["query", "max_results"],
             "additionalProperties": False,
         },
     },
@@ -88,11 +135,42 @@ def get_resume() -> str:
     return text
 
 
-# def get_preferences():
-#     pass
+def search_emails(query: str, max_results: int | None = None) -> str:
+    """Search the user's Gmail from the last 60 days and return the emails as JSON.
+
+    Errors are returned as "Error: ..." strings so the model can react to them
+    instead of the agent crashing.
+
+    Args:
+        query: A Gmail search query, e.g. "from:honeyhomes.com".
+        max_results: The maximum number of emails to return, capped at
+            MAX_EMAIL_RESULTS. None uses DEFAULT_EMAIL_RESULTS.
+    """
+    # Ensure we only query for emails within the last 60 days. Recruiter emails
+    # from more than 60 days ago are probably stale or the role has been filled.
+    # If model sends 7, the stricter one will take affect.
+
+    gmail_query = f"{query} newer_than:60d"
+    # The model sends null to use the default; cap whatever it asks for.
+    max_results = min(max_results or DEFAULT_EMAIL_RESULTS, MAX_EMAIL_RESULTS)
+    try:
+        emails = fetch_emails(gmail_query, max_results)
+    except RefreshError:
+        return (
+            "Error: Gmail access has expired or been revoked. Tell the user to "
+            "delete credentials/token.json and restart the app to sign in again."
+        )
+    except HttpError as e:
+        return f"Error: Gmail request failed ({e.status_code}): {e.reason}"
+    # Offline or timed out, either while refreshing the login (TransportError)
+    # or while calling the Gmail API (HttpLib2Error, OSError).
+    except (TransportError, HttpLib2Error, OSError) as e:
+        return f"Error: could not reach Gmail: {e}"
+    return json.dumps([email.model_dump() for email in emails])
 
 
 TOOL_FUNCTIONS = {
     "get_job_listings": get_job_listings,
     "get_resume": get_resume,
+    "search_emails": search_emails,
 }
